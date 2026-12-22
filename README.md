@@ -1,6 +1,6 @@
 # Télé du soir
 
-Ce qui passe ce soir sur 21 chaînes gratuites de la TNT, et les jours suivants. La page s'ouvre sur la soirée du jour. Chaque chaîne montre ses deux programmes de la soirée, les films en gras.
+Ce qui passe ce soir sur 21 chaînes gratuites de la TNT, et les jours suivants. La page s'ouvre sur la soirée du jour. Chaque chaîne montre ses deux programmes de la soirée.
 
 ## L'installer sur son téléphone
 
@@ -19,4 +19,4 @@ Trois fois par jour, GitHub Actions télécharge le fichier TNT de [XML TV Fr](h
 
 Les horaires sont ceux annoncés par les chaînes. Les chaînes d'information (13 à 16) sont absentes. Un film est reconnu au genre indiqué dans le fichier : si la source se trompe, la page aussi.
 
-Le code est sous licence MIT. Cette licence ne couvre pas les données de programmes, qui appartiennent à leurs éditeurs. La page n'en reprend que le titre, l'heure, la durée et le genre.
+Le code est sous licence MIT. La police Jost est sous licence SIL OFL (`site/jost-LICENSE.txt`). Cette licence ne couvre pas les données de programmes, qui appartiennent à leurs éditeurs. La page n'en reprend que le titre, l'heure, la durée et le genre.
