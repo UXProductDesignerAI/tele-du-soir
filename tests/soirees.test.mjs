@@ -42,3 +42,15 @@ test('entités XML et fuseaux horaires, été compris', () => {
 test('un fichier vide ne donne aucun jour', () => {
   assert.equal(construire('<tv></tv>', Date.parse('2026-12-22T12:00Z')).jours.length, 0);
 });
+test('un programme du surlendemain à minuit ne remonte pas dans la soirée', () => {
+  const r = soir(p('202612222110', '202612230035', 'Long'), p('202612240010', '202612240200', 'Autre jour', 'Film'));
+  assert.deepEqual(titres(r), ['21:10 Long']);
+});
+test('une comédie longue est un film, une courte non', () => {
+  const r = soir(p('202612222110', '202612222335', 'Longue', 'Comédie'), p('202612222335', '202612230015', 'Courte', 'Comédie'));
+  assert.deepEqual(r.map((x) => [x.film, x.genre]), [[true, 'Film, comédie'], [false, 'Comédie']]);
+});
+test('HTML dans le genre et année accolée au titre', () => {
+  const x = lireXmltv(p('202612222110', '202612222310', 'Lucky Luke *2026', '&lt;span&gt;Inédit&lt;/span&gt;</category><category>Série'))[0];
+  assert.deepEqual([x.titre, x.genre], ['Lucky Luke', 'Série']);
+});

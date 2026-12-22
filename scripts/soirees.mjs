@@ -47,25 +47,33 @@ export function jourPlus(jour, n) {
   return d.toISOString().slice(0, 10);
 }
 
+// Premier genre utilisable : la source glisse parfois du HTML (« Inédit » en couleur) dans ce champ.
+function genre(corps) {
+  const tous = [...corps.matchAll(/<category\b[^>]*>([\s\S]*?)<\/category>/g)].map((m) => decoder(m[1]));
+  return tous.find((g) => g && !g.includes('<')) ?? '';
+}
+
 export function lireXmltv(xml) {
   const programmes = [];
   for (const [, attrs, corps] of xml.matchAll(/<programme\b([^>]*)>([\s\S]*?)<\/programme>/g)) {
     const a = (n) => new RegExp(`\\b${n}="([^"]*)"`).exec(attrs)?.[1];
     const b = (n) => decoder(new RegExp(`<${n}\\b[^>]*>([\\s\\S]*?)</${n}>`).exec(corps)?.[1] ?? '');
-    const p = { chaine: a('channel'), debut: lireDate(a('start')), fin: lireDate(a('stop')), titre: b('title'), genre: b('category') };
+    const p = { chaine: a('channel'), debut: lireDate(a('start')), fin: lireDate(a('stop')), titre: b('title').replace(/ \*\d{4}$/, ''), genre: genre(corps) };
     if (p.chaine && p.titre && p.fin > p.debut) programmes.push(p);
   }
   return programmes.sort((x, y) => x.debut - y.debut);
 }
 
-// « Film de science fiction » oui, « Téléfilm » non.
-export const estFilm = (genre) => /^(film|cinéma)\b/i.test(genre);
+// « Film de science fiction » oui, « Téléfilm » non. La source classe aussi beaucoup de films
+// sous un genre seul (« Comédie », « Drame »...) : ils comptent s'ils durent au moins 70 minutes.
+const GENRE_SEUL = /^(comédie( dramatique| musicale| romantique| policière)?|drame|mélodrame|western|thriller|policier|fantastique|horreur|science[- ]fiction|action\/aventures)$/i;
+export const estFilm = (genre, duree = 0) => /^film(?![a-zà-ÿ])|^cinéma$/i.test(genre) || (duree >= 70 && GENRE_SEUL.test(genre));
 
 // Minutes écoulées depuis 0 h du jour de la soirée (01:00 le lendemain = 1500).
 function minutes(ms, jour) {
   const p = paris(ms);
   const [h, m] = p.heure.split(':').map(Number);
-  return h * 60 + m + (p.jour > jour ? 1440 : p.jour < jour ? -1440 : 0);
+  return h * 60 + m + Math.round((Date.parse(p.jour) - Date.parse(jour)) / 86_400_000) * 1440;
 }
 
 export function soiree(programmes, jour) {
@@ -76,18 +84,20 @@ export function soiree(programmes, jour) {
     if (debut < 17 * 60 || debut > 27 * 60) continue;
     const avant = blocs.at(-1);
     if (avant && p.debut < avant.fin) continue; // doublon ou chevauchement du fichier
-    if (avant && avant.titre === p.titre && !estFilm(p.genre) && p.debut - avant.fin <= 15 * MIN) {
+    if (avant && avant.titre === p.titre && !estFilm(p.genre, (p.fin - p.debut) / MIN) && p.debut - avant.fin <= 15 * MIN) {
       avant.fin = p.fin;
     } else blocs.push({ ...p });
   }
   // La soirée commence avec le premier programme d'au moins 35 min encore en cours à 21 h 40.
+  const film = (b) => estFilm(b.genre, (b.fin - b.debut) / MIN);
   const candidats = blocs.filter((b) => b.fin - b.debut >= 35 * MIN
     && minutes(b.fin, jour) > 21 * 60 + 40 && minutes(b.debut, jour) <= 24 * 60 + 30);
   // Les deux parties de soirée, plus un film qui viendrait juste après.
-  return candidats.filter((b, i) => i < 2 || (i === 2 && estFilm(b.genre))).map((b) => ({
+  return candidats.filter((b, i) => i < 2 || (i === 2 && film(b))).map((b) => ({
     heure: paris(b.debut).heure,
     duree: Math.round((b.fin - b.debut) / MIN),
-    titre: b.titre, genre: b.genre, film: estFilm(b.genre),
+    titre: b.titre, film: film(b),
+    genre: film(b) && GENRE_SEUL.test(b.genre) ? `Film, ${b.genre.toLowerCase()}` : b.genre,
   }));
 }
 
