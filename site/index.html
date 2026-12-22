@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Télé du soir</title>
+<meta name="claude:search" content="Programme TV du soir pour les chaînes gratuites de la TNT française. La page s'ouvre sur ce soir, avec les deux programmes de la soirée empilés pour chaque chaîne, les films mis en avant, et un onglet par jour suivant. En-tête rouge, liste sobre, thèmes clair et sombre.">
+<meta name="description" content="Ce qui passe ce soir sur les chaînes gratuites de la TNT, et les jours suivants.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#b52a16">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-title" content="Télé du soir">
+<style>
+:root{color-scheme:light dark;--fond:light-dark(#fff,#151214);--encre:light-dark(#1b1517,#f4eeee);--gris:light-dark(#655b5e,#b0a4a6);--trait:light-dark(#e4dcdc,#3a3134);--rouge:#b52a16;--film:light-dark(#b52a16,#ff8a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header,.onglets{background:var(--rouge);color:#fff}
+.large{max-width:1100px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+header{padding-top:env(safe-area-inset-top)}
+h1{margin:0;padding:16px 0 6px;font-size:30px;line-height:1.1;letter-spacing:-.02em}
+.onglets{position:sticky;top:0;z-index:1;padding-top:env(safe-area-inset-top);margin-top:calc(-1*env(safe-area-inset-top))}
+[role=tablist]{display:flex;overflow-x:auto;scrollbar-width:none;padding-inline:8px}
+[role=tab]{flex:none;position:relative;min-height:48px;min-width:48px;padding:0 12px;border:0;background:none;color:#fff;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}
+[role=tab][aria-selected=true]::after{content:"";position:absolute;inset:auto 12px 0;border-bottom:4px solid #fff}
+:focus-visible{outline:3px solid var(--film);outline-offset:-3px}[role=tab]:focus-visible{outline-color:#fff}
+.avis{margin:0;padding:12px 0;border-bottom:1px solid var(--trait)}.avis:empty{display:none}
+ul,ol{list-style:none;margin:0;padding:0}
+#liste>li{display:grid;grid-template-columns:84px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--trait);break-inside:avoid}
+h2{margin:0;font-size:15px;line-height:1.25;overflow-wrap:break-word}
+h2 span{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+ol li{display:grid;grid-template-columns:50px 1fr;gap:10px}
+ol li+li{margin-top:12px}
+time{font-variant-numeric:tabular-nums;line-height:1.35}
+.t{margin:0;line-height:1.3;overflow-wrap:break-word}.g{margin:2px 0 0;font-size:14px;color:var(--gris)}
+.film .t{font-size:19px;font-weight:700;line-height:1.2}.film .g{color:var(--film);font-weight:600}
+.vide{margin:0;color:var(--gris)}
+footer{padding:20px 0 calc(24px + env(safe-area-inset-bottom));font-size:14px;color:var(--gris)}footer p{margin:0}
+footer a{color:inherit;display:inline-block;padding:12px 0}
+@media(min-width:900px){#liste{columns:2;column-gap:48px}}
+</style>
+</head>
+<body>
+<header><div class="large"><h1 id="titre">Ce soir</h1></div></header>
+<div class="onglets"><div class="large" style="padding-inline:0"><div role="tablist" aria-label="Jour" id="onglets"></div></div></div>
+<main class="large" role="tabpanel" aria-labelledby="titre" tabindex="0">
+<p class="avis" id="avis" role="status">Chargement du programme…</p>
+<ul id="liste"></ul>
+</main>
+<footer class="large"><p id="maj"></p><a href="https://xmltvfr.fr/">Données : XML TV Fr</a></footer>
+<script>
+{
+const $=id=>document.getElementById(id);
+const el=(nom,classe,texte)=>{const e=document.createElement(nom);if(classe)e.className=classe;if(texte)e.textContent=texte;return e};
+const heureParis=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'});
+// Jusqu'à 4 h du matin, « ce soir » reste la soirée commencée la veille.
+const ceSoir=()=>heureParis.format(Date.now()-4*3600e3);
+const nomJour=(date,options)=>new Intl.DateTimeFormat('fr-FR',{timeZone:'UTC',...options}).format(new Date(date+'T12:00:00Z'));
+const majuscule=s=>s[0].toUpperCase()+s.slice(1);
+const duree=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');
+let jours=[],choisi='',affichePour='',chargeLe=0;
+
+function montrer(date,focus){
+  choisi=date;
+  const jour=jours.find(j=>j.date===date);
+  $('titre').textContent=majuscule(s(date));
+  for(const b of $('onglets').children){
+    const oui=b.dataset.date===date;
+    b.setAttribute('aria-selected',oui);b.tabIndex=oui?0:-1;
+    if(oui){if(focus)b.focus({preventScroll:true});const r=$('onglets');r.scrollLeft=b.offsetLeft-(r.clientWidth-b.offsetWidth)/2}
+  }
+  $('liste').replaceChildren(...jour.chaines.map(c=>{
+    const li=el('li'),h=el('h2');h.append(el('span','',String(c.numero)),c.nom);li.append(h);
+    if(!c.programmes.length){li.append(el('p','vide','Programme non communiqué'));return li}
+    const ol=el('ol');
+    for(const p of c.programmes){
+      const x=el('li',p.film?'film':''),d=el('div');
+      d.append(el('p','t',p.titre),el('p','g',[p.genre,duree(p.duree)].filter(Boolean).join(', ')));
+      x.append(el('time','',p.heure),d);ol.append(x);
+    }
+    li.append(ol);return li;
+  }));
+}
+const s=date=>nomJour(date,{weekday:'long',day:'numeric',month:'long'});
+
+function installer(donnees){
+  affichePour=ceSoir();
+  jours=donnees.jours.filter(j=>j.date>=affichePour);
+  $('maj').textContent='Programme mis à jour le '+new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(donnees.majLe));
+  if(!jours.length){$('onglets').replaceChildren();$('liste').replaceChildren();$('avis').textContent="Le programme n'a pas été mis à jour ces derniers jours. Réessaie plus tard.";return}
+  $('avis').textContent=jours[0].date===affichePour?(window.APERCU?'Aperçu avec des programmes inventés, pour juger la présentation.':''):"Le programme de ce soir manque. Voici le premier jour disponible.";
+  $('onglets').replaceChildren(...jours.map(j=>{
+    const b=el('button','',j.date===affichePour?'Ce soir':majuscule(nomJour(j.date,{weekday:'short',day:'numeric'})));
+    b.type='button';b.setAttribute('role','tab');b.dataset.date=j.date;b.setAttribute('aria-label',j.date===affichePour?'Ce soir':s(j.date));
+    b.onclick=()=>{montrer(j.date);const haut=$('onglets').closest('.onglets');if(haut.getBoundingClientRect().top<=0)scrollTo(0,document.querySelector('header').offsetHeight)};
+    return b}));
+  montrer(jours[0].date);
+}
+$('onglets').onkeydown=e=>{
+  const i=jours.findIndex(j=>j.date===choisi),n=jours.length;
+  const v={ArrowRight:(i+1)%n,ArrowLeft:(i-1+n)%n,Home:0,End:n-1}[e.key];
+  if(v!==undefined){e.preventDefault();montrer(jours[v].date,true)}
+};
+async function charger(){
+  try{
+    let d=window.APERCU;
+    if(!d){const r=await fetch('programme.json',{cache:'no-cache'});if(!r.ok)throw 0;d=await r.json()}
+    chargeLe=Date.now();installer(d);
+  }catch{
+    // Si un programme est déjà affiché, il reste à l'écran.
+    if(!jours.length)$('avis').textContent='Impossible de charger le programme. Vérifie ta connexion puis rouvre la page.';
+  }
+}
+// Une appli posée sur l'écran d'accueil reste en mémoire : au retour, on revient à ce soir si le jour a changé.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!jours.length||ceSoir()!==affichePour||Date.now()-chargeLe>6*3600e3))charger()});
+addEventListener('online',()=>{if(!jours.length)charger()});
+charger();
+}
+</script>
+</body>
+</html>
