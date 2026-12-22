@@ -26,6 +26,8 @@ h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:ins
 [role=tablist]{flex:1;display:flex;overflow-x:auto;scrollbar-width:none}
 [role=tab]{flex:none;position:relative;min-height:56px;min-width:48px;padding:0 12px;border:0;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}
 [role=tab][aria-selected=true]::after{content:"";position:absolute;inset:auto 12px 0;border-bottom:4px solid #fff6e8}
+.onglets .large{padding-left:max(4px,env(safe-area-inset-left))}
+@media(hover:hover){[role=tab][aria-selected=false]:hover::after{content:"";position:absolute;inset:auto 12px 0;border-bottom:2px solid #fff6e8b3}}
 :focus-visible{outline:3px solid var(--encre);outline-offset:-3px}[role=tab]:focus-visible{outline-color:#fff}
 .avis{margin:0;padding:12px 0;border-bottom:1px solid var(--trait)}.avis:empty{display:none}
 ul,ol{list-style:none;margin:0;padding:0}
